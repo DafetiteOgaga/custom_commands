@@ -34,6 +34,166 @@ info() {
 }
 
 # ==========================================
+# PORT ARGUMENT
+# ==========================================
+
+PORT_ARG=""
+
+if (( $# > 1 )); then
+    error "Usage: runRazor [port]"
+    exit 1
+fi
+
+if (( $# == 1 )); then
+    if [[ ! "$1" =~ ^[0-9]{1,5}$ ]] || (( 10#$1 < 1 || 10#$1 > 65535 )); then
+        error "Invalid port. Enter a number between 1 and 65535."
+        exit 1
+    fi
+
+    PORT_ARG=$((10#$1))
+fi
+
+# ==========================================
+# PORT MANAGEMENT
+# ==========================================
+
+# Get the default HTTP port from launchSettings.json
+get_default_port() {
+
+    local project_file="$1"
+    local launch_settings="$(dirname "$project_file")/Properties/launchSettings.json"
+    local port=""
+
+    if [[ -f "$launch_settings" ]]; then
+
+        port=$(python3 - "$launch_settings" <<'PY'
+import json
+import sys
+from urllib.parse import urlsplit
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as file:
+        settings = json.load(file)
+
+    profiles = settings.get("profiles", {})
+
+    for profile in profiles.values():
+        if profile.get("commandName") != "Project":
+            continue
+
+        urls = profile.get("applicationUrl", "").split(";")
+
+        # Prefer HTTP over HTTPS
+        for scheme in ("http", "https"):
+            for url in urls:
+                parsed = urlsplit(url.strip())
+
+                if parsed.scheme == scheme and parsed.port:
+                    print(parsed.port)
+                    raise SystemExit(0)
+
+except (OSError, ValueError, TypeError):
+    pass
+PY
+        )
+    fi
+
+    # ASP.NET Core's default HTTP port if none is configured
+    echo "${port:-5000}"
+}
+
+
+# Check whether a port is already occupied
+port_is_in_use() {
+
+    local port="$1"
+
+    if command -v ss >/dev/null 2>&1; then
+        ss -H -ltn "sport = :$port" 2>/dev/null | grep -q .
+    elif command -v lsof >/dev/null 2>&1; then
+        lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
+    else
+        python3 - "$port" <<'PY'
+import socket
+import sys
+
+try:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", int(sys.argv[1])))
+    sys.exit(1)
+except OSError:
+    sys.exit(0)
+PY
+    fi
+}
+
+
+# Launch Razor Pages on the selected port
+run_razor_project() {
+
+    local project_file="$1"
+    local default_port
+    local selected_port
+
+    # If the user supplied a port, use it directly.
+    if [[ -n "$PORT_ARG" ]]; then
+
+        selected_port="$PORT_ARG"
+
+        if port_is_in_use "$selected_port"; then
+            error "Port $selected_port is already in use."
+            return 1
+        fi
+
+        info "Using supplied port: $selected_port"
+
+    else
+
+        default_port=$(get_default_port "$project_file")
+        selected_port="$default_port"
+
+        info "Default HTTP port: $default_port"
+
+        # Check whether the default port is occupied.
+        if port_is_in_use "$default_port"; then
+
+            warning "Port $default_port is already in use."
+
+            echo
+            read -r -p "Would you like to run this server on another port? (y/n): " answer
+
+            if [[ ! "$answer" =~ ^[Yy]$ ]]; then
+                warning "Server launch cancelled."
+                return 0
+            fi
+
+            # Find the next available port.
+            selected_port=$((default_port + 1))
+
+            while (( selected_port <= 65535 )) && port_is_in_use "$selected_port"; do
+                selected_port=$((selected_port + 1))
+            done
+
+            if (( selected_port > 65535 )); then
+                error "No available port found."
+                return 1
+            fi
+
+            success "Available port found: $selected_port"
+
+        fi
+
+    fi
+
+    echo
+    info "Launching Razor Pages on port $selected_port..."
+
+    cd "$(dirname "$project_file")"
+
+    dotnet run --project "$project_file" -- --urls "http://127.0.0.1:$selected_port"
+}
+
+# ==========================================
 # 1. CHECK AND INSTALL .NET SDK
 # ==========================================
 
@@ -195,7 +355,8 @@ if [[ -n "$PROJECT_INFO" ]]; then
             echo
             info "Launching Razor Pages project..."
 
-            dotnet run --project "$PROJECT_FILE"
+            # dotnet run --project "$PROJECT_FILE"
+            run_razor_project "$PROJECT_FILE"
 
             exit 0
             ;;
@@ -320,4 +481,5 @@ success "Razor Pages project created successfully!"
 echo
 info "Launching $PROJECT_NAME..."
 
-dotnet run --project "$PROJECT_FILE"
+# dotnet run --project "$PROJECT_FILE"
+run_razor_project "$PROJECT_FILE"
