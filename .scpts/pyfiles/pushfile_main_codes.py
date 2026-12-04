@@ -662,7 +662,7 @@ def main_enrty():
 					commite_deleted_files_response_from_fxn = commit_deleted_files(deleted_file_list)
 					if commite_deleted_files_response_from_fxn.lower() == "y":
 						pull()
-						time.sleep(1)
+						time.sleep(1) # to give time for the pull to complete before pushing
 						push()
 				# else:
 					# handles when there are no files staged and committed, including deleted files
@@ -706,7 +706,7 @@ def main_enrty():
 				if deleted_file_list:
 					commit_deleted_files(deleted_file_list, mode=1)
 				pull()
-				time.sleep(1)
+				time.sleep(1) # to give time for the pull to complete before pushing
 				push(all_files if not use_pushall else ["*ALL CHANGES*"])
 				break
 			else:
