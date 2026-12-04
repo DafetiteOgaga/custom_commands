@@ -502,13 +502,12 @@ Check out our [Contributing Guide](.github/CONTRIBUTING.md) to get started.
   - createReactApp
 
 ## Changes
+  - runRazor comand: added feature that auto detect if the current port is in use and offer to use a different port and also, the command now takes a port arg allowing multiple local servers to run concurrently
   - pushfile command now displays additional option to inspect the changes in the currently processing file before staging and committing the changes to git
   - showDiff command can now take an argument (optional - filename/path_to_file) to inspect the changes made within that file
   - fixed pushfile command to now execute without argument, parsing through all the directories and subdirectories in the given repository and listing the modified, changed, new, deleted, etc files in-turns for staging and commiting before pushing only the committed changes to remote
   - createReactApp - changed the default tags within the head tag of index.html in /public/ to accomodate setup for seo, preview cards for social media, etc
   - pullFromMain command pulls (merges) changes from main/master branch and plays it in from of the changes from main/master into the current branch
-  - merged mysqlstart, mysqlstop, mysqlrestart and mysql_status commands
-   into mysqlOp command
   - [More](.more/changes.md)
 
 
