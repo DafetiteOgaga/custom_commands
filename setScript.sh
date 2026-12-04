@@ -19,7 +19,7 @@ XBIN="$HOME/.xbin"
 DBIN=".xbin"
 SCPTS=".scpts"
 UINPUT="$6"
-VERSIONNUMBER="20261204.1031"
+VERSIONNUMBER="20261204.1033"
 
 # colors and styles
 RESET="\033[0m"
